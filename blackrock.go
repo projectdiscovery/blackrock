@@ -27,8 +27,21 @@ func New(rangez, seed int64) *BlackRock {
 		blackrock.A = 1
 	}
 
-	for blackrock.A*blackrock.B <= rangez {
+	// Compare B with rangez/A rather than A*B with rangez: for ranges close to
+	// math.MaxInt64 the product A*B overflows int64 and wraps negative, so the
+	// loop never ends. A is at least 1, so for a non-negative range
+	// B <= rangez/A holds exactly when A*B <= rangez. A negative range is not a
+	// valid cipher range and keeps the original condition.
+	for (rangez >= 0 && blackrock.B <= rangez/blackrock.A) ||
+		(rangez < 0 && blackrock.A*blackrock.B <= rangez) {
 		blackrock.B++
+	}
+
+	// Fe and Unfe return values up to A*B-1, which must fit in int64. When the
+	// split above lands past 1<<63, use A*B = 1<<63 exactly instead.
+	if rangez >= 0 && blackrock.B > math.MaxInt64/blackrock.A {
+		blackrock.A = 1 << 31
+		blackrock.B = 1 << 32
 	}
 
 	return &blackrock
