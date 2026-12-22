@@ -37,6 +37,13 @@ func New(rangez, seed int64) *BlackRock {
 		blackrock.B++
 	}
 
+	// Fe and Unfe return values up to A*B-1, which must fit in int64. When the
+	// split above lands past 1<<63, use A*B = 1<<63 exactly instead.
+	if rangez >= 0 && blackrock.B > math.MaxInt64/blackrock.A {
+		blackrock.A = 1 << 31
+		blackrock.B = 1 << 32
+	}
+
 	return &blackrock
 }
 

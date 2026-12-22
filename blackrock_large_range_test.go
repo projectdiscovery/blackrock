@@ -38,12 +38,28 @@ func TestNewLargeRangeReturns(t *testing.T) {
 		if br.B <= rangez/br.A {
 			t.Errorf("New(%d): A*B = %d*%d does not exceed the range", rangez, br.A, br.B)
 		}
-		if br.B-1 > rangez/br.A {
+		// The 1<<31 by 1<<32 fallback for the top ranges is not minimal.
+		if br.B-1 > rangez/br.A && (br.A != 1<<31 || br.B != 1<<32) {
 			t.Errorf("New(%d): B = %d is larger than needed", rangez, br.B)
 		}
-		for _, m := range []int64{0, 1, rangez / 2, rangez - 1} {
-			if c := br.Shuffle(m); c < 0 || c >= rangez {
+		// Fe and Unfe return up to A*B-1, so that value must fit in int64.
+		if br.B-1 > (math.MaxInt64-(br.A-1))/br.A {
+			t.Errorf("New(%d): A*B-1 = %d*%d-1 overflows int64", rangez, br.A, br.B)
+		}
+		for _, m := range []int64{0, 1, rangez / 2, rangez - 1, 6520309997279014434} {
+			if m >= rangez {
+				continue
+			}
+			c := br.Shuffle(m)
+			if c < 0 || c >= rangez {
 				t.Errorf("Shuffle(%d) = %d, out of range [0, %d)", m, c, rangez)
+				continue
+			}
+			if got := br.UnShuffle(c); got != m {
+				t.Errorf("UnShuffle(Shuffle(%d)) = %d", m, got)
+			}
+			if u := br.UnShuffle(m); u < 0 || u >= rangez {
+				t.Errorf("UnShuffle(%d) = %d, out of range [0, %d)", m, u, rangez)
 			}
 		}
 	}
